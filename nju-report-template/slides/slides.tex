@@ -1,0 +1,301 @@
+% !TEX program = xelatex
+% ============================================================================
+% slides.tex — 南京大学项目汇报 Beamer 演示文稿示例（16:9 宽屏）
+% 主题选项示例：
+%   \usetheme{nju}                              % 默认完整版
+%   \usetheme[dept=cs]{nju}                     % 计算机系专属徽标
+%   \usetheme[nosectionpage,noprogress]{nju}    % 关闭自动章节页与进度条
+%   \usetheme[novisual]{nju}                    % 强制使用内置 TikZ 兜底校徽
+% ============================================================================
+\documentclass[aspectratio=169,11pt,xcolor=table]{beamer}
+\usepackage[UTF8]{ctex}
+
+\usetheme{nju}
+
+% ---------- 汇报基本信息 ----------
+\reportbadge{项目阶段进展汇报}
+\title[多源异构协同分析平台]{面向多源异构数据的智能协同分析平台研发}
+\subtitle{架构设计、核心算法与中期测试结果汇报}
+\author[南大同学]{南大同学\quad 李同学\quad 张同学}
+\department{计算机科学与技术系}
+\advisor{王教授}
+\institute{南京大学 \textperiodcentered\ 仙林校区}
+\date{2026年11月}
+
+% 如需覆盖自动校徽图片，可取消下一行注释：
+% \njulogofile{assets/nju_logo.png}
+
+\begin{document}
+
+% ---------- 第 1 页：标题页 ----------
+\begin{frame}[plain,noframenumbering]
+  \titlepage
+\end{frame}
+
+% ---------- 第 2 页：汇报提纲 ----------
+\begin{frame}{汇报提纲}
+  \framesubtitle{Outline of Presentation}
+  \vspace{0.2cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.58\textwidth}
+      \tableofcontents
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \njucard[汇报核心导览]{
+        \small
+        \begin{itemize}
+          \item \textbf{周期}：2026.03 -- 2026.11
+          \item \textbf{指标}：延迟降低 \textbf{38.4\%}，F1 达 \textbf{92.6\%}
+          \item \textbf{交付}：已完成三层原型与基准评测
+        \end{itemize}
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ============================================================================
+\section{项目背景与阶段目标}
+% ============================================================================
+
+\begin{frame}{研究背景与核心痛点}
+  \framesubtitle{Motivation \& Key Challenges}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \begin{block}{实际业务场景挑战}
+        \small
+        \begin{itemize}
+          \item \textbf{数据异构性强}：高并发时序指标、半结构化日志与文本工单并存；
+          \item \textbf{语义割裂严重}：传统离线批处理链路难以支撑亚秒级跨模态关联；
+          \item \textbf{模态偶发缺失}：边缘传感器中断易导致静态拼接模型精度骤降。
+        \end{itemize}
+      \end{block}
+      \vspace{0.25cm}
+      \begin{exampleblock}{本阶段解决思路}
+        \small
+        构建\textbf{流批一体接入网关 + 自适应图对齐引擎}，实现低延迟、高鲁棒的协同推理。
+      \end{exampleblock}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \njucard[阶段性量化达成指标]{
+        \small
+        \begin{itemize}
+          \item \njutag{延迟} P95 端到端延迟 \textbf{35.2\,ms}（较基线下降 38.4\%）
+          \item \njutag{精度} 宏平均 F1 提升至 \textbf{92.6\%}
+          \item \njutag{吞吐} 单节点稳态吞吐 \textbf{2,860\,req/s}
+          \item \njutag{可用性} 单模态缺失场景精度波动 $< 1.5\%$
+        \end{itemize}
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ============================================================================
+\section{总体架构与核心方法}
+% ============================================================================
+
+\begin{frame}{三层解耦系统总体架构}
+  \framesubtitle{System Architecture}
+  \centering
+  \begin{tikzpicture}[
+    node distance=0.55cm and 0.6cm,
+    layer/.style={
+      rectangle, rounded corners=4pt, draw=njupurple, line width=0.9pt,
+      fill=njupurplelight, minimum width=12.6cm, minimum height=1.22cm
+    },
+    mod/.style={
+      rectangle, rounded corners=3pt, draw=njupurpledark, fill=white,
+      minimum width=3.2cm, minimum height=0.72cm, align=center, font=\footnotesize\bfseries
+    },
+    arrow/.style={-{Stealth[length=2.2mm]}, thick, color=njupurple}
+  ]
+    \node[layer] (L1) {};
+    \node[layer, below=0.52cm of L1, fill=njugoldlight, draw=njugold] (L2) {};
+    \node[layer, below=0.52cm of L2, fill=njupinelight, draw=njupine] (L3) {};
+
+    \node[anchor=west, font=\small\heiti\bfseries\color{njupurple}] at ([xshift=0.35cm]L1.west) {协同应用层};
+    \node[anchor=west, font=\small\heiti\bfseries\color{njugold!80!black}] at ([xshift=0.35cm]L2.west) {语义融合层};
+    \node[anchor=west, font=\small\heiti\bfseries\color{njupine}] at ([xshift=0.35cm]L3.west) {数据接入层};
+
+    \node[mod] (m11) at ([xshift=-0.5cm]L1.center) {协同研判看板};
+    \node[mod, right=0.5cm of m11] (m12) {风险告警与因果溯源};
+
+    \node[mod, draw=njugold] (m21) at ([xshift=-0.5cm]L2.center) {跨模态图对齐引擎};
+    \node[mod, draw=njugold, right=0.5cm of m21] (m22) {流式增量推理调度};
+
+    \node[mod, draw=njupine] (m31) at ([xshift=-0.5cm]L3.center) {时序 / 日志适配器};
+    \node[mod, draw=njupine, right=0.5cm of m31] (m32) {异步零拷贝缓冲队列};
+
+    \draw[arrow, color=njupine] (m31.north) -- (m21.south);
+    \draw[arrow, color=njupine] (m32.north) -- (m22.south);
+    \draw[arrow] (m21.north) -- (m11.south);
+    \draw[arrow] (m22.north) -- (m12.south);
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{跨模态自适应融合建模}
+  \framesubtitle{Mathematical Modeling \& Design Trade-offs}
+  \begin{block}{统一隐空间投影与动态置信权重}
+    \small
+    将第 $m$ 类模态在窗口 $t$ 的特征 $\mathbf{h}_t^{(m)}$ 映射至共享空间，并计算动态融合权重 $\alpha_t^{(m)}$：
+    \[
+      \mathbf{z}_t^{(m)} = \mathrm{LayerNorm}\!\left(\mathbf{W}_m \mathbf{h}_t^{(m)} + \mathbf{b}_m\right), \qquad
+      \alpha_t^{(m)} = \frac{\exp\!\left(\mathbf{q}^\top \tanh(\mathbf{U}\mathbf{z}_t^{(m)})\right)}{\sum_{k=1}^{M}\exp\!\left(\mathbf{q}^\top \tanh(\mathbf{U}\mathbf{z}_t^{(k)})\right)}
+    \]
+  \end{block}
+  \vspace{0.15cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{exampleblock}{核心优势}
+        \small
+        引入熵正则约束 $\lambda_2 \sum \alpha_t^{(m)}\log\alpha_t^{(m)}$，防止单一优势模态坍塌并保持梯度稳定。
+      \end{exampleblock}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{alertblock}{工程约束与边界}
+        \small
+        高并发突发流量下需结合延迟预算 $\tau_{\max}$ 触发轻量降采样，避免队列尾部积压。
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{核心权重融合代码实现}
+  \framesubtitle{Core Implementation in Python}
+  \begin{lstlisting}[language=Python]
+import math
+from typing import Dict
+
+def compute_modal_weights(logits: Dict[str, float], temp: float = 1.0) -> Dict[str, float]:
+    """根据各模态语义置信度计算数值稳定的归一化权重。"""
+    max_val = max(logits.values())
+    scaled = {k: math.exp((v - max_val) / max(temp, 1e-6)) for k, v in logits.items()}
+    total = sum(scaled.values())
+    return {k: round(v / total, 6) for k, v in scaled.items()}
+  \end{lstlisting}
+  \vspace{0.15cm}
+  \njucard{
+    \small \njutag{工程优化} 相邻微批共享零拷贝内存视图，减少序列化开销；单通道中断时自动重归一化。
+  }
+\end{frame}
+
+% ============================================================================
+\section{实验评估与结果分析}
+% ============================================================================
+
+\begin{frame}{端到端性能与精度对比}
+  \framesubtitle{Experimental Results}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \vspace{0.2cm}
+      \scriptsize
+      \begin{tabular}{lccc}
+        \toprule
+        \rowcolor{njupurplelight}
+        \textbf{对比方案} & \textbf{准确率} & \textbf{F1} & \textbf{P95(ms)} \\
+        \midrule
+        Static-Concat & 84.1\% & 83.2\% & 68.5 \\
+        Base-Attn & 88.7\% & 88.0\% & 57.2 \\
+        Cross-GNN & 90.4\% & 89.8\% & 51.4 \\
+        \textbf{NJU-SyncFlow} & \textbf{93.1\%} & \textbf{92.6\%} & \textbf{35.2} \\
+        \bottomrule
+      \end{tabular}
+      \vspace{0.35cm}
+      \njucard[主要实验结论]{
+        \footnotesize
+        \begin{itemize}
+          \item 相比传统静态拼接，准确率提升 \textbf{+9.0\%}；
+          \item 相比 Cross-GNN，P95 尾延迟降低 \textbf{31.5\%}；
+          \item 吞吐量达到 \textbf{2,860\,req/s}。
+        \end{itemize}
+      }
+    \end{column}
+    \begin{column}{0.50\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[
+          ybar,
+          bar width=11pt,
+          width=1.02\textwidth,
+          height=5.2cm,
+          enlarge x limits=0.22,
+          ymin=75, ymax=100,
+          ylabel={\scriptsize 指标 (\%)},
+          symbolic x coords={Concat,Attn,GNN,SyncFlow},
+          xtick=data,
+          xticklabel style={font=\scriptsize},
+          yticklabel style={font=\scriptsize},
+          legend style={at={(0.5,1.04)},anchor=south,legend columns=2,draw=njupurpleborder,font=\scriptsize},
+          nodes near coords,
+          nodes near coords style={font=\tiny,color=njuink},
+          ymajorgrids=true,
+          grid style={dashed,color=njupurpleborder!60}
+        ]
+          \addplot[fill=njupurple,draw=njupurpledark] coordinates {
+            (Concat,84.1) (Attn,88.7) (GNN,90.4) (SyncFlow,93.1)
+          };
+          \addplot[fill=njugold,draw=njugold!80!black] coordinates {
+            (Concat,83.2) (Attn,88.0) (GNN,89.8) (SyncFlow,92.6)
+          };
+          \legend{Accuracy, Macro-F1}
+        \end{axis}
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ============================================================================
+\section{项目进度与后续计划}
+% ============================================================================
+
+\begin{frame}{项目里程碑时间轴与后续规划}
+  \framesubtitle{Roadmap \& Next Steps}
+  \vspace{0.25cm}
+  \centering
+  \begin{tikzpicture}[x=1cm,y=1cm]
+    % 主时间轴
+    \draw[line width=2pt, color=njupurpleborder] (0.5,0) -- (12.8,0);
+    \draw[line width=2pt, color=njupurple] (0.5,0) -- (9.2,0);
+
+    % 节点 M1-M4
+    \foreach \x/\code/\time/\title/\done in {
+      1.6/M1/2026.03--05/需求与架构评审/1,
+      5.0/M2/2026.06--09/核心引擎开发/1,
+      8.4/M3/2026.10--12/联调与中期汇报/2,
+      11.8/M4/2027.01--03/压测与结题答辩/0
+    }{
+      \ifnum\done=1
+        \fill[njupine] (\x,0) circle (7pt);
+        \node[text=white,font=\tiny\bfseries] at (\x,0) {\code};
+      \else\ifnum\done=2
+        \fill[njupurple] (\x,0) circle (8pt);
+        \node[text=white,font=\tiny\bfseries] at (\x,0) {\code};
+      \else
+        \fill[white,draw=njupurpleborder,line width=1.5pt] (\x,0) circle (7pt);
+        \node[text=njugray,font=\tiny\bfseries] at (\x,0) {\code};
+      \fi\fi
+      \node[anchor=south,font=\scriptsize\bfseries\color{njupurple}] at (\x,0.35) {\time};
+      \node[anchor=north,align=center,font=\footnotesize\bfseries\color{njuink},text width=2.4cm] at (\x,-0.38) {\title};
+    }
+  \end{tikzpicture}
+
+  \vspace{0.65cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{exampleblock}{已完成阶段成果}
+        \small
+        完成数据清洗规范、图对齐算子研发及单机基准实验验证。
+      \end{exampleblock}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{下一阶段重点任务}
+        \small
+        引入优先级水库采样优化突发流量稳定性，开展多节点集群压测。
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------- 封底致谢页 ----------
+\makethanksframe
+
+\end{document}

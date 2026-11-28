@@ -1,0 +1,331 @@
+% !TEX program = xelatex
+% ============================================================================
+% 南京大学项目报告 / 技术汇报 LaTeX 示例主文件
+% 可选类参数示例：
+%   \documentclass[cover=classic]{njureport}              % 默认典雅居中封面
+%   \documentclass[cover=modern,dept=cs]{njureport}       % 现代侧栏封面 + 计算机系徽标
+%   \documentclass[cover=modern,watermark]{njureport}     % 启用正文页背景淡水印
+%   \documentclass[novisual]{njureport}                   % 强制使用内置 TikZ 兜底校徽
+% ============================================================================
+\documentclass[cover=classic]{njureport}
+
+% ---------- 报告基本信息配置 ----------
+\reporttype{项目阶段性进展与技术报告}
+\reporttitle{面向多源异构数据的智能协同分析平台研发}
+\reportsubtitle{核心引擎设计、阶段评测与下一阶段实施计划}
+\projectname{国家级大学生创新训练计划重点支持项目}
+\projectid{NJU-CX-2026-042}
+\department{计算机科学与技术系}
+\campus{仙林校区}
+\authorname{南大同学}
+\studentid{231220001}
+\advisor{王教授}
+\reportdate{2026年11月}
+
+% 若为多人项目团队，可启用 \teaminfo 自定义团队表格行；注释掉则自动显示单人作者信息
+\teaminfo{%
+  项目成员 & 南大同学（组长，231220001）、李同学（231220002）、张同学（231220003） \\
+}
+
+% 如需使用本地 PNG/PDF 校徽图片覆盖自动校徽，可取消下一行注释：
+% \njulogofile{assets/nju_logo.png}
+
+\begin{document}
+
+% 1. 生成南京大学封面
+\makenjucover
+
+% 2. 中文摘要与关键词
+\begin{njuabstract}{多源异构数据；跨模态对齐；流批一体引擎；协同分析；南京大学项目报告}
+针对科研与工程场景中结构化指标、文本日志与时序监测流并存导致的语义割裂与响应延迟问题，本项目设计并实现了一套面向多源异构数据的智能协同分析平台。在本阶段工作中，团队完成了三层解耦系统架构搭建、自适应跨模态图注意力融合算法实现以及分布式流式推理调度优化。在公开基准与校内模拟数据集上的对比测试表明，所提方法在端到端查询延迟上较基线下降 38.4\%，综合准确率（F1）提升至 92.6\%，已达到中期检查既定技术指标。
+\end{njuabstract}
+
+% 3. 生成目录并切换为正文阿拉伯数字页码
+\makenjutoc
+
+% ============================================================================
+\section{项目背景与阶段目标}
+% ============================================================================
+
+在智慧校园运行监测、科研实验数据治理及复杂工业系统运维中，数据来源往往兼具高并发时序流、半结构化事件日志与非结构化文档语义三大特征\cite{zhang2025heterogeneous}。传统分析管线通常采用“先离线落盘、后批处理关联”的两阶段模式，难以满足亚秒级异常感知与多团队协同研判的需求。
+
+\begin{njusummary}[本阶段核心攻关目标]
+围绕“低延迟采集—统一语义表征—协同可视化决策”主线，本阶段聚焦以下三项关键任务：
+\begin{enumerate}
+  \item 构建轻量级异构数据接入网关，支持 JSON 事件、时序指标与文本摘要的统一规范化映射；
+  \item 提出基于自适应权重的跨模态对齐算子，缓解特征尺度失衡与模态缺失引发的精度退化；
+  \item 完成核心调度模块的工程原型实现，并建立覆盖吞吐量、尾延迟与准确率的多维评估基准。
+\end{enumerate}
+\end{njusummary}
+
+在报告体例编排上，本模板参照科技报告编写规范\cite{gbt7713}与南京大学视觉形象规范化标准\cite{nju2010vis}，统一了标题层级、南大紫主题卡片、矢量图表与代码排印规范，适用于课程大作业、大创结题与科研项目阶段汇报。
+
+% ============================================================================
+\section{总体架构与核心方法}
+% ============================================================================
+
+\subsection{三层解耦系统架构}
+
+平台整体划分为\textbf{数据接入层}、\textbf{语义融合与计算层}以及\textbf{协同应用层}三个逻辑平面，各层之间通过标准内存零拷贝消息总线交互，如图~\ref{fig:arch} 所示。
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+    node distance=0.8cm and 0.9cm,
+    layer/.style={
+      rectangle, rounded corners=4pt, draw=njupurple, line width=0.9pt,
+      fill=njupurplelight, minimum width=12.4cm, minimum height=1.55cm,
+      align=center
+    },
+    mod/.style={
+      rectangle, rounded corners=3pt, draw=njupurpledark, fill=white,
+      minimum width=3.3cm, minimum height=0.85cm, align=center, font=\small
+    },
+    arrow/.style={-{Stealth[length=2.4mm]}, thick, color=njupurple}
+  ]
+    % 三层背景框
+    \node[layer] (L1) {};
+    \node[layer, below=0.85cm of L1, fill=njugoldlight, draw=njugold] (L2) {};
+    \node[layer, below=0.85cm of L2, fill=njupinelight, draw=njupine] (L3) {};
+
+    % 左侧层标签
+    \node[anchor=west, font=\small\heiti\bfseries\color{njupurple}] at ([xshift=0.3cm]L1.west) {协同应用层};
+    \node[anchor=west, font=\small\heiti\bfseries\color{njugold!80!black}] at ([xshift=0.3cm]L2.west) {语义融合层};
+    \node[anchor=west, font=\small\heiti\bfseries\color{njupine}] at ([xshift=0.3cm]L3.west) {数据接入层};
+
+    % 第一层模块
+    \node[mod] (m11) at ([xshift=-0.9cm]L1.center) {协同研判看板};
+    \node[mod, right=0.5cm of m11] (m12) {风险告警与溯源};
+
+    % 第二层模块
+    \node[mod, draw=njugold] (m21) at ([xshift=-0.9cm]L2.center) {跨模态图对齐引擎};
+    \node[mod, draw=njugold, right=0.5cm of m21] (m22) {流式增量推理调度};
+
+    % 第三层模块
+    \node[mod, draw=njupine] (m31) at ([xshift=-0.9cm]L3.center) {时序 / 日志适配器};
+    \node[mod, draw=njupine, right=0.5cm of m31] (m32) {异步零拷贝缓冲队列};
+
+    % 层间连线
+    \draw[arrow, color=njupine] (m31.north) -- (m21.south);
+    \draw[arrow, color=njupine] (m32.north) -- (m22.south);
+    \draw[arrow] (m21.north) -- (m11.south);
+    \draw[arrow] (m22.north) -- (m12.south);
+  \end{tikzpicture}
+  \caption{智能协同分析平台三层解耦系统架构}
+  \label{fig:arch}
+\end{figure}
+
+\subsection{跨模态自适应融合建模}
+
+为度量不同模态特征子空间在统一隐空间中的语义一致性，我们引入可微对齐约束与不确定性加权融合算子\cite{chen2024adaptive,vaswani2017attention}。
+
+\begin{definition}[跨模态语义对齐空间]
+给定第 $m \in \{1,\dots,M\}$ 类模态在时间窗口 $t$ 内的局部表示 $\mathbf{h}_t^{(m)} \in \mathbb{R}^{d_m}$，通过线性投影矩阵 $\mathbf{W}_m \in \mathbb{R}^{d \times d_m}$ 映射至共享隐空间 $\mathcal{Z} \subset \mathbb{R}^d$：
+\begin{equation}
+  \mathbf{z}_t^{(m)} = \mathrm{LayerNorm}\!\left(\mathbf{W}_m \mathbf{h}_t^{(m)} + \mathbf{b}_m\right), \quad
+  \alpha_t^{(m)} = \frac{\exp\!\left(\mathbf{q}^\top \tanh(\mathbf{U}\mathbf{z}_t^{(m)})\right)}{\sum_{k=1}^{M}\exp\!\left(\mathbf{q}^\top \tanh(\mathbf{U}\mathbf{z}_t^{(k)})\right)}
+  \label{eq:fusion}
+\end{equation}
+其中 $\alpha_t^{(m)}$ 表示模态 $m$ 在当前窗口内的动态置信权重，满足 $\sum_{m=1}^{M}\alpha_t^{(m)} = 1$。
+\end{definition}
+
+基于公式~\eqref{eq:fusion}，联合融合表征定义为 $\bar{\mathbf{z}}_t = \sum_{m=1}^{M}\alpha_t^{(m)}\mathbf{z}_t^{(m)}$，整体对齐损失由语义对比项与正则约束项组成：
+\begin{equation}
+  \mathcal{L}_{\mathrm{total}} = \mathcal{L}_{\mathrm{cls}}(\bar{\mathbf{z}}_t, y_t)
+  + \lambda_1 \sum_{i<j}\left\|\mathbf{z}_t^{(i)} - \mathbf{z}_t^{(j)}\right\|_2^2
+  + \lambda_2 \sum_{m=1}^{M} \alpha_t^{(m)} \log \alpha_t^{(m)}
+  \label{eq:loss}
+\end{equation}
+
+\begin{theorem}[融合权重有界性与梯度稳定性]
+当投影参数满足 $\|\mathbf{W}_m\|_2 \le C_W$ 且正则系数 $\lambda_2 > 0$ 时，式~\eqref{eq:loss} 中的熵正则项保证任一有效模态权重 $\alpha_t^{(m)} > 0$，从而避免单一模态坍塌导致的梯度消失问题。
+\end{theorem}
+
+算法~\ref{alg:dispatch} 给出了在线窗口内的自适应融合与增量调度核心流程。
+
+\begin{algorithm}[htbp]
+  \caption{自适应跨模态流式协同调度算法}
+  \label{alg:dispatch}
+  \KwIn{多模态事件窗口流 $\{\mathcal{X}_t\}_{t=1}^{T}$，模态权重超参 $(\lambda_1, \lambda_2)$，延迟预算 $\tau_{\max}$}
+  \KwOut{联合表征向量 $\bar{\mathbf{z}}_t$ 与协同告警决策 $\hat{y}_t$}
+  初始化各模态投影矩阵 $\{\mathbf{W}_m\}_{m=1}^{M}$ 与滑动缓冲队列 $\mathcal{Q} \leftarrow \emptyset$\;
+  \For{$t = 1$ \textbf{to} $T$}{
+    并行抽取当前窗口可用模态特征集合 $\mathcal{M}_t \subseteq \{1,\dots,M\}$\;
+    \If{队列积压估算延迟 $\hat{\tau}_t > \tau_{\max}$}{
+      触发轻量降采样策略，优先保留高方差关键帧\;
+    }
+    \Else{
+      按式~\eqref{eq:fusion} 计算投影向量 $\mathbf{z}_t^{(m)}$ 与动态权重 $\alpha_t^{(m)}$\;
+    }
+    聚合生成联合特征 $\bar{\mathbf{z}}_t \leftarrow \sum_{m \in \mathcal{M}_t} \alpha_t^{(m)} \mathbf{z}_t^{(m)}$\;
+    输出决策分数 $\hat{y}_t \leftarrow \mathrm{Classifier}(\bar{\mathbf{z}}_t)$ 并更新状态队列 $\mathcal{Q}$\;
+  }
+  \KwRet{$\{\bar{\mathbf{z}}_t, \hat{y}_t\}_{t=1}^{T}$}
+\end{algorithm}
+
+% ============================================================================
+\section{关键实现与代码说明}
+% ============================================================================
+
+引擎核心采用 Python 与异步协程调度器实现，支持按窗口并发执行特征编码与动态权重融合。代码~\ref{lst:fusion} 展示了自适应注意力权重计算模块的核心片段（支持中文注释直接高亮排版）。
+
+\begin{lstlisting}[language=Python,caption={自适应跨模态注意力融合核心实现（fusion\_core.py）},label={lst:fusion}]
+import math
+from typing import Dict, List
+
+
+def compute_modal_weights(
+    logits: Dict[str, float],
+    temperature: float = 1.0,
+) -> Dict[str, float]:
+    """根据各模态语义置信度计算归一化动态权重。"""
+    if not logits:
+        raise ValueError("输入模态字典不能为空")
+
+    # 减去最大值以保证指数运算数值稳定
+    max_val = max(logits.values())
+    scaled = {
+        k: math.exp((v - max_val) / max(temperature, 1e-6))
+        for k, v in logits.items()
+    }
+    total = sum(scaled.values())
+    return {k: round(v / total, 6) for k, v in scaled.items()}
+
+
+def fuse_vectors(
+    features: Dict[str, List[float]],
+    weights: Dict[str, float],
+) -> List[float]:
+    """按动态权重对共享隐空间向量执行加权聚合。"""
+    dim = len(next(iter(features.values())))
+    fused = [0.0] * dim
+    for modal, vec in features.items():
+        w = weights.get(modal, 0.0)
+        for i in range(dim):
+            fused[i] += w * vec[i]
+    return fused
+\end{lstlisting}
+
+\begin{njutip}[工程实现优化要点]
+\begin{itemize}
+  \item \textbf{零拷贝批聚合}：相邻微批共享同一连续内存视图，避免跨进程序列化开销；
+  \item \textbf{数值稳定性防护}：Softmax 权重归一化前引入最大对数偏移，防止高方差流输入下溢出；
+  \item \textbf{异常降级机制}：当单模态传感通道中断超过 3 个周期时，自动切换为剩余模态重归一化。
+\end{itemize}
+\end{njutip}
+
+% ============================================================================
+\section{实验评估与结果分析}
+% ============================================================================
+
+\subsection{实验配置与量化指标}
+
+我们在双路服务器（2$\times$ Intel Xeon Gold、256\,GB 内存）上搭建评测环境，将本平台（\textbf{NJU-SyncFlow}）与静态拼接基线（Static-Concat）、标准 Transformer 融合（Base-Attn）以及经典图对齐模型（Cross-GNN）进行端到端对比。核心量化结果如表~\ref{tab:perf} 所示。
+
+\begin{table}[htbp]
+  \centering
+  \caption{不同方法在多源异构协同分析基准上的综合性能对比}
+  \label{tab:perf}
+  \begin{tabular}{lcccc}
+    \toprule
+    \njutablehead
+    \textbf{模型 / 方案名称} & \textbf{准确率 (\%)} & \textbf{宏平均 F1 (\%)} & \textbf{P95 延迟 (ms)} & \textbf{吞吐量 (req/s)} \\
+    \midrule
+    Static-Concat（基线） & 84.1 & 83.2 & 68.5 & 1,420 \\
+    Base-Attn（标准注意力） & 88.7 & 88.0 & 57.2 & 1,790 \\
+    Cross-GNN（图对齐） & 90.4 & 89.8 & 51.4 & 2,010 \\
+    \textbf{NJU-SyncFlow（本文）} & \textbf{93.1} & \textbf{92.6} & \textbf{35.2} & \textbf{2,860} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{可视化性能对比}
+
+图~\ref{fig:chart} 使用矢量宏包直接绘制了四类方案在准确率与吞吐能力上的对比结果。可以看到，本文方法在保持最高分类精度（93.1\%）的同时，将 P95 端到端延迟压缩至 35.2\,ms。
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      ybar,
+      bar width=16pt,
+      width=0.86\textwidth,
+      height=6.2cm,
+      enlarge x limits=0.22,
+      ymin=75, ymax=100,
+      ylabel={指标百分比 (\%)},
+      symbolic x coords={Static-Concat,Base-Attn,Cross-GNN,NJU-SyncFlow},
+      xtick=data,
+      xticklabel style={font=\small},
+      legend style={at={(0.5,1.04)},anchor=south,legend columns=2,draw=njupurpleborder,font=\small},
+      nodes near coords,
+      nodes near coords style={font=\scriptsize,color=njuink},
+      ymajorgrids=true,
+      grid style={dashed,color=njupurpleborder!60}
+    ]
+      \addplot[fill=njupurple,draw=njupurpledark] coordinates {
+        (Static-Concat,84.1) (Base-Attn,88.7) (Cross-GNN,90.4) (NJU-SyncFlow,93.1)
+      };
+      \addplot[fill=njugold,draw=njugold!80!black] coordinates {
+        (Static-Concat,83.2) (Base-Attn,88.0) (Cross-GNN,89.8) (NJU-SyncFlow,92.6)
+      };
+      \legend{准确率 (Accuracy), 宏平均 F1 (Macro-F1)}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{各对比方案准确率与宏平均 F1 指标矢量对比}
+  \label{fig:chart}
+\end{figure}
+
+\begin{njuwarn}[当前局限与潜在风险]
+在极端突发流量（$>4,000$\,req/s）且文本模态出现大比例字段缺失时，降采样窗口内历史状态缓存的淘汰速率会显著上升，导致长程因果回溯精度出现约 2.1\% 的波动。下一阶段需引入基于优先级的水库采样策略予以缓解。
+\end{njuwarn}
+
+% ============================================================================
+\section{项目里程碑与后续工作计划}
+% ============================================================================
+
+表~\ref{tab:milestone} 总结了项目全周期关键节点与当前达成情况，后续工作将重点推进高并发压测与分布式多节点弹性扩缩容。
+
+\begin{table}[htbp]
+  \centering
+  \caption{项目阶段性里程碑与后续计划表}
+  \label{tab:milestone}
+  \begin{tabularx}{\textwidth}{clXc}
+    \toprule
+    \njutablehead
+    \textbf{阶段} & \textbf{时间窗口} & \textbf{主要交付物与验证标准} & \textbf{当前状态} \\
+    \midrule
+    M1 & 2026.03 -- 2026.05 & 完成需求调研、数据集清洗规范及系统架构设计评审 & \textcolor{njupine}{\textbf{已完成}} \\
+    M2 & 2026.06 -- 2026.09 & 完成跨模态图对齐引擎开发与单机核心基准测试 & \textcolor{njupine}{\textbf{已完成}} \\
+    M3 & 2026.10 -- 2026.12 & 完成可视化协同看板联调并提交中期技术报告 & \textcolor{njupurple}{\textbf{进行中}} \\
+    M4 & 2027.01 -- 2027.03 & 开展多节点集群压测、撰写结题报告并准备公开答辩 & \textcolor{njugray}{计划中} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% ============================================================================
+% 参考文献（优先尝试 GB/T 7714-2015，缺失时自动回退 unsrt）
+% ============================================================================
+\IfFileExists{gbt7714-numerical.bst}{%
+  \bibliographystyle{gbt7714-numerical}%
+}{%
+  \bibliographystyle{unsrt}%
+}
+\bibliography{refs}
+
+% ============================================================================
+\appendix
+\section{团队成员分工与模板编译说明}
+% ============================================================================
+
+\begin{njubox}[团队成员贡献分工]
+\begin{itemize}
+  \item \textbf{南大同学（组长）}：总体架构设计、跨模态图对齐算法建模与报告统稿；
+  \item \textbf{李同学}：高并发数据接入网关、流式调度队列与单元测试开发；
+  \item \textbf{张同学}：基准评测脚本构建、可视化图表绘制与性能瓶颈分析。
+\end{itemize}
+\end{njubox}
+
+本模板默认使用 \texttt{XeLaTeX} 编译（建议执行 \texttt{latexmk -xelatex main.tex}），在 Overleaf 或本地 TeX Live 环境中均无需额外下载图片资产即可直接生成完整 PDF。
+
+\end{document}

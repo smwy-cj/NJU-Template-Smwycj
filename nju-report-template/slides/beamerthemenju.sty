@@ -1,0 +1,461 @@
+% ============================================================================
+% beamerthemenju.sty — 南京大学项目汇报 Beamer 主题（16:9 宽屏）
+% 编译引擎：XeLaTeX（推荐）
+% 视觉规范：遵循《南京大学视觉形象规范化标准》（南办发〔2010〕28号）
+% ============================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{beamerthemenju}[2026/11/28 v1.0 Nanjing University Beamer Theme]
+
+% ---------- 主题选项处理 ----------
+\RequirePackage{kvoptions}
+\SetupKeyvalOptions{
+  family=njubeamer,
+  prefix=njubeamer@
+}
+\DeclareStringOption[]{dept}             % 院系代码（透传给 njuvisual）
+\DeclareBoolOption[false]{novisual}      % 强制使用内置 TikZ 兜底校徽
+\DeclareBoolOption[false]{nosectionpage} % 关闭自动章节过渡页
+\DeclareBoolOption[false]{noprogress}    % 关闭页脚顶部进度条
+\ProcessKeyvalOptions*
+
+% ---------- 基础宏包（严禁对 xcolor / hyperref 传参，避免与 Beamer 冲突） ----------
+\RequirePackage{etoolbox}
+\RequirePackage{xparse}
+\RequirePackage{xcolor}
+\RequirePackage{graphicx}
+\RequirePackage{tikz}
+\usetikzlibrary{calc,positioning,shapes.geometric,arrows.meta,backgrounds,fit}
+\RequirePackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\RequirePackage{booktabs,tabularx,array}
+\RequirePackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+\RequirePackage{listings}
+
+% ---------- 南京大学 VIS 色彩体系 ----------
+% 南大紫官方印刷 CMYK: C50 M100 Y0 K40，屏幕端标准近似 HEX: #63065F
+\definecolor{njupurple}{HTML}{63065F}       % 南大紫（主标准色）
+\definecolor{njupurpledark}{HTML}{460443}   % 深南大紫
+\definecolor{njupurplelight}{HTML}{F7F1F7}  % 极浅紫
+\definecolor{njupurpleborder}{HTML}{D4B5D3} % 浅紫边线
+\definecolor{njugold}{HTML}{B68D40}         % 流金色（紫金传统）
+\definecolor{njugoldlight}{HTML}{FBF7EE}    % 极浅金
+\definecolor{njupine}{HTML}{2A5C55}         % 雪松青
+\definecolor{njupinelight}{HTML}{EFF6F4}    % 极浅雪松青
+\definecolor{njublue}{HTML}{1F5B99}         % VIS 辅助蓝
+\definecolor{njured}{HTML}{B5233D}          % VIS 辅助红
+\definecolor{njuredlight}{HTML}{FDF2F4}     % 极浅红
+\definecolor{njugray}{HTML}{4A4A4A}         % VIS 辅助深灰
+\definecolor{njulightgray}{HTML}{F5F5F7}    % 浅灰底色
+\definecolor{njuink}{HTML}{1F2329}          % 深墨色正文
+
+% ---------- 三级自适应校徽与校名系统 ----------
+\newif\ifnjubeamer@hasvisual
+\njubeamer@hasvisualfalse
+\ifnjubeamer@novisual
+  % 用户强制禁用 njuvisual，使用内置 TikZ 兜底校徽
+\else
+  \IfFileExists{njuvisual.sty}{%
+    \RequirePackage{njuvisual}%
+    \njubeamer@hasvisualtrue
+  }{}
+\fi
+
+\newcommand*{\nju@logofile}{}
+\newcommand*{\njulogofile}[1]{\gdef\nju@logofile{#1}}
+
+% 内置 TikZ 矢量兜底校徽
+\newcommand{\njufallbackemblem}[3][njupurple]{%
+  \resizebox{#2}{#3}{%
+    \begin{tikzpicture}[x=1cm,y=1cm]
+      \path[fill=#1]
+        (0,1.65) .. controls (0.65,1.65) and (1.15,1.42) .. (1.28,1.25)
+        .. controls (1.22,0.10) and (0.85,-1.05) .. (0,-1.65)
+        .. controls (-0.85,-1.05) and (-1.22,0.10) .. (-1.28,1.25)
+        .. controls (-1.15,1.42) and (-0.65,1.65) .. (0,1.65) -- cycle;
+      \path[fill=white]
+        (0,1.48) .. controls (0.56,1.48) and (1.00,1.28) .. (1.11,1.13)
+        .. controls (1.05,0.08) and (0.72,-0.92) .. (0,-1.45)
+        .. controls (-0.72,-0.92) and (-1.05,0.08) .. (-1.11,1.13)
+        .. controls (-1.00,1.28) and (-0.56,1.48) .. (0,1.48) -- cycle;
+      \path[draw=#1,line width=1.1pt]
+        (0,1.38) .. controls (0.51,1.38) and (0.91,1.20) .. (1.01,1.06)
+        .. controls (0.96,0.08) and (0.65,-0.83) .. (0,-1.33)
+        .. controls (-0.65,-0.83) and (-0.96,0.08) .. (-1.01,1.06)
+        .. controls (-0.91,1.20) and (-0.51,1.38) .. (0,1.38) -- cycle;
+      \fill[#1] (0,1.18) -- (0.20,0.82) -- (0.09,0.82)
+        -- (0.33,0.48) -- (0.15,0.48)
+        -- (0.46,0.10) -- (0.20,0.10)
+        -- (0.56,-0.28) -- (0.07,-0.28)
+        -- (0.07,-0.50) -- (-0.07,-0.50)
+        -- (-0.07,-0.28) -- (-0.56,-0.28)
+        -- (-0.20,0.10) -- (-0.46,0.10)
+        -- (-0.15,0.48) -- (-0.33,0.48)
+        -- (-0.09,0.82) -- (-0.20,0.82) -- cycle;
+      \path[draw=#1,line width=1.1pt,fill=white]
+        (-0.52,-0.60) .. controls (-0.26,-0.54) and (-0.08,-0.58) .. (0,-0.66)
+        .. controls (0.08,-0.58) and (0.26,-0.54) .. (0.52,-0.60)
+        -- (0.56,-0.92) .. controls (0.26,-0.85) and (0.08,-0.89) .. (0,-0.97)
+        .. controls (-0.08,-0.89) and (-0.26,-0.85) .. (-0.56,-0.92) -- cycle;
+      \draw[#1,line width=0.9pt] (0,-0.66) -- (0,-0.97);
+      \node[text=#1,font=\bfseries\scriptsize] at (0,-1.13) {1902};
+    \end{tikzpicture}%
+  }%
+}
+
+\newcommand{\njufallbackname}[3][njupurple]{%
+  \resizebox{#2}{#3}{%
+    \begin{tikzpicture}
+      \node[inner sep=0pt,align=left,text=#1] {%
+        {\fontsize{22}{24}\selectfont\heiti\bfseries 南\hspace{0.12em}京\hspace{0.12em}大\hspace{0.12em}学}\\[-2pt]
+        {\fontsize{8.5}{10}\selectfont\sffamily\bfseries NANJING UNIVERSITY}%
+      };
+    \end{tikzpicture}%
+  }%
+}
+
+% 深色紫背景专用的半透明盾徽装饰水印
+\newcommand{\njuwatermarkshield}[1][3.8cm]{%
+  \resizebox{!}{#1}{%
+    \begin{tikzpicture}[x=1cm,y=1cm]
+      \path[draw=white,line width=2pt]
+        (0,1.65) .. controls (0.65,1.65) and (1.15,1.42) .. (1.28,1.25)
+        .. controls (1.22,0.10) and (0.85,-1.05) .. (0,-1.65)
+        .. controls (-0.85,-1.05) and (-1.22,0.10) .. (-1.28,1.25)
+        .. controls (-1.15,1.42) and (-0.65,1.65) .. (0,1.65) -- cycle;
+      \fill[white] (0,1.18) -- (0.20,0.82) -- (0.09,0.82)
+        -- (0.33,0.48) -- (0.15,0.48)
+        -- (0.46,0.10) -- (0.20,0.10)
+        -- (0.56,-0.28) -- (0.07,-0.28)
+        -- (0.07,-0.50) -- (-0.07,-0.50)
+        -- (-0.07,-0.28) -- (-0.56,-0.28)
+        -- (-0.20,0.10) -- (-0.46,0.10)
+        -- (-0.15,0.48) -- (-0.33,0.48)
+        -- (-0.09,0.82) -- (-0.20,0.82) -- cycle;
+      \node[text=white,font=\bfseries\small] at (0,-1.05) {1902};
+    \end{tikzpicture}%
+  }%
+}
+
+\newcommand{\njurenderemblem}[2]{%
+  \ifdefempty{\nju@logofile}{%
+    \ifnjubeamer@hasvisual
+      \ifdefempty{\njubeamer@dept}{%
+        \njuemblem{#1}{#2}%
+      }{%
+        \edef\nju@tmpcmd{\noexpand\njuemblem[department=\njubeamer@dept]{#1}{#2}}%
+        \nju@tmpcmd
+      }%
+    \else
+      \njufallbackemblem[njupurple]{#1}{#2}%
+    \fi
+  }{%
+    \IfFileExists{\nju@logofile}{%
+      \includegraphics[width=#1,height=#2,keepaspectratio]{\nju@logofile}%
+    }{%
+      \njufallbackemblem[njupurple]{#1}{#2}%
+    }%
+  }%
+}
+
+\newcommand{\njurendername}[2]{%
+  \ifnjubeamer@hasvisual
+    \njuname{#1}{#2}%
+  \else
+    \njufallbackname[njupurple]{#1}{#2}%
+  \fi
+}
+
+% ---------- 字体与基础配色配置 ----------
+\usefonttheme[onlymath]{serif}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=0.85cm, text margin right=0.85cm}
+
+\setbeamercolor{structure}{fg=njupurple}
+\setbeamercolor{normal text}{fg=njuink,bg=white}
+\setbeamercolor{title}{fg=njupurple}
+\setbeamercolor{subtitle}{fg=njugray}
+\setbeamercolor{author}{fg=njuink}
+\setbeamercolor{institute}{fg=njugray}
+\setbeamercolor{date}{fg=njugray}
+\setbeamercolor{frametitle}{fg=njupurple}
+\setbeamercolor{framesubtitle}{fg=njugray}
+
+\setbeamercolor{block title}{fg=white,bg=njupurple}
+\setbeamercolor{block body}{fg=njuink,bg=njupurplelight}
+\setbeamercolor{block title example}{fg=white,bg=njupine}
+\setbeamercolor{block body example}{fg=njuink,bg=njupinelight}
+\setbeamercolor{block title alerted}{fg=white,bg=njured}
+\setbeamercolor{block body alerted}{fg=njuink,bg=njuredlight}
+
+\setbeamercolor{itemize item}{fg=njupurple}
+\setbeamercolor{itemize subitem}{fg=njugold}
+\setbeamercolor{enumerate item}{fg=white,bg=njupurple}
+
+\setbeamertemplate{blocks}[rounded][shadow=false]
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{enumerate items}[circle]
+\setbeamertemplate{caption}[numbered]
+\setbeamercolor{caption name}{fg=njupurple}
+\setbeamerfont{caption name}{series=\bfseries}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=njupurple,
+  urlcolor=njupurple,
+  citecolor=njublue
+}
+
+% ---------- 元信息与内容辅助命令 ----------
+\newcommand*{\nju@reportbadge}{项目进展与成果汇报}
+\newcommand*{\nju@department}{}
+\newcommand*{\nju@advisor}{}
+\newcommand*{\reportbadge}[1]{\gdef\nju@reportbadge{#1}}
+\newcommand*{\department}[1]{\gdef\nju@department{#1}}
+\newcommand*{\advisor}[1]{\gdef\nju@advisor{#1}}
+
+% 标签小徽章
+\newcommand{\njutag}[1]{%
+  \tikz[baseline=(tag.base)]{%
+    \node[
+      rounded corners=2.5pt,
+      fill=njupurplelight,
+      draw=njupurpleborder,
+      line width=0.5pt,
+      inner xsep=5pt,
+      inner ysep=2pt,
+      text=njupurple,
+      font=\footnotesize\bfseries
+    ] (tag) {#1};
+  }%
+}
+
+% 现代风格卡片：\njucard[可选标题]{内容}
+\NewDocumentCommand{\njucard}{ O{} +m }{%
+  \ifstrempty{#1}{%
+    \begin{tcolorbox}[
+      enhanced,
+      colback=njulightgray,
+      colframe=njupurpleborder,
+      borderline west={3pt}{0pt}{njupurple},
+      boxrule=0.5pt,
+      arc=3pt,
+      top=6pt,bottom=6pt,left=8pt,right=8pt
+    ]
+      #2
+    \end{tcolorbox}%
+  }{%
+    \begin{tcolorbox}[
+      enhanced,
+      colback=njupurplelight,
+      colframe=njupurple,
+      colbacktitle=njupurple,
+      coltitle=white,
+      fonttitle=\small\bfseries\heiti,
+      title={#1},
+      boxrule=0.7pt,
+      arc=3pt,
+      top=5pt,bottom=5pt,left=8pt,right=8pt,
+      toptitle=3pt,bottomtitle=3pt
+    ]
+      #2
+    \end{tcolorbox}%
+  }%
+}
+
+% ---------- 代码高亮配置（使用时 frame 须带 [fragile]） ----------
+\lstdefinestyle{njubeamercode}{
+  backgroundcolor=\color{njulightgray},
+  basicstyle=\ttfamily\footnotesize\color{njuink},
+  keywordstyle=\color{njupurple}\bfseries,
+  commentstyle=\color{njupine}\itshape,
+  stringstyle=\color{njublue},
+  numberstyle=\tiny\color{njugray},
+  numbers=left,
+  numbersep=6pt,
+  frame=leftline,
+  framerule=2pt,
+  rulecolor=\color{njupurple},
+  breaklines=true,
+  keepspaces=true,
+  columns=flexible,
+  extendedchars=false,
+  showstringspaces=false,
+  tabsize=4,
+  xleftmargin=12pt
+}
+\lstset{style=njubeamercode}
+
+% ---------- 1. 标题页模板（Title Page） ----------
+\setbeamertemplate{title page}{%
+  \begin{tikzpicture}[remember picture,overlay]
+    % 顶部南大紫+流金装饰条
+    \fill[njupurple] (current page.north west) rectangle ([yshift=-0.22cm]current page.north east);
+    \fill[njugold] ([yshift=-0.22cm]current page.north west) rectangle ([yshift=-0.30cm]current page.north east);
+    % 右侧淡雅几何装饰块
+    \fill[njupurplelight] ([xshift=-2.8cm]current page.north east) rectangle (current page.south east);
+    \node[opacity=0.14] at ([xshift=-1.4cm,yshift=0.3cm]current page.east) {\njufallbackemblem[njupurple]{2.2cm}{!}};
+    % 底部南大紫校训横幅
+    \fill[njupurple] (current page.south west) rectangle ([yshift=0.72cm]current page.south east);
+    \fill[njugold] ([yshift=0.72cm]current page.south west) rectangle ([yshift=0.78cm]current page.south east);
+    \node[anchor=west,text=white,font=\footnotesize] at ([xshift=0.85cm,yshift=0.36cm]current page.south west)
+      {\textbf{诚 朴 雄 伟 \;\textperiodcentered\; 励 学 敦 行}};
+    \node[anchor=east,text=white!85,font=\scriptsize\sffamily] at ([xshift=-0.85cm,yshift=0.36cm]current page.south east)
+      {NANJING UNIVERSITY \;\textperiodcentered\; EST.\ 1902};
+  \end{tikzpicture}%
+  \vspace*{0.25cm}
+  % 顶部白色横栏：左校徽校名，右汇报标签
+  \noindent\begin{minipage}[c]{0.62\textwidth}
+    \begin{tabular}{@{}c@{\hspace{0.7em}}c@{}}
+      \raisebox{-0.42\height}{\njurenderemblem{!}{1.15cm}} &
+      \raisebox{-0.35\height}{\njurendername{3.5cm}{!}}
+    \end{tabular}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{0.34\textwidth}
+    \raggedleft
+    \njutag{\nju@reportbadge}
+  \end{minipage}
+
+  \vspace{0.95cm}
+  % 主标题区域
+  \begin{minipage}{0.78\textwidth}
+    {\fontsize{21}{28}\selectfont\heiti\bfseries\color{njupurple}\inserttitle\par}
+    \ifx\insertsubtitle\@empty\else
+      \vspace{0.32cm}
+      {\normalsize\color{njugray}\insertsubtitle\par}
+    \fi
+    \vspace{0.45cm}
+    {\color{njupurple}\rule{3.2cm}{2pt}}{\color{njugold}\rule{1.6cm}{2pt}}
+
+    \vspace{0.65cm}
+    {\small\color{njuink}
+      \begin{tabular}{@{}l@{\hspace{0.8em}}l@{}}
+        \ifx\insertauthor\@empty\else
+          \textcolor{njupurple}{\textbf{汇报人员}} & \insertauthor \\
+        \fi
+        \ifdefempty{\nju@department}{}{%
+          \textcolor{njupurple}{\textbf{所属院系}} & \nju@department \\
+        }
+        \ifdefempty{\nju@advisor}{}{%
+          \textcolor{njupurple}{\textbf{指导教师}} & \nju@advisor \\
+        }
+        \ifx\insertinstitute\@empty\else
+          \textcolor{njupurple}{\textbf{项目单位}} & \insertinstitute \\
+        \fi
+        \ifx\insertdate\@empty\else
+          \textcolor{njupurple}{\textbf{汇报日期}} & \insertdate \\
+        \fi
+      \end{tabular}%
+    }
+  \end{minipage}
+  \vfill
+}
+
+% ---------- 2. 目录样式（Section in TOC） ----------
+\setbeamertemplate{section in toc}{%
+  \leavevmode\leftskip=0.4em
+  \tikz[baseline=(num.base)]{%
+    \node[
+      rounded corners=2.5pt,
+      fill=njupurple,
+      text=white,
+      font=\small\bfseries\sffamily,
+      minimum width=1.65em,
+      inner ysep=2.5pt
+    ] (num) {\ifnum\inserttocsectionnumber<10 0\fi\inserttocsectionnumber};
+  }\hspace{0.7em}%
+  {\large\bfseries\heiti\color{njuink}\inserttocsection}\par\vspace{0.35em}%
+}
+
+% ---------- 3. 自动章节过渡页（AtBeginSection） ----------
+\ifnjubeamer@nosectionpage\else
+  \AtBeginSection[]{%
+    \begin{frame}[plain,noframenumbering]
+      \begin{tikzpicture}[remember picture,overlay]
+        \fill[njupurple] (current page.north west) rectangle (current page.south east);
+        \fill[njupurpledark] (current page.south west) rectangle ([yshift=0.85cm]current page.south east);
+        \fill[njugold] ([yshift=0.85cm]current page.south west) rectangle ([yshift=0.92cm]current page.south east);
+        \node[opacity=0.12] at ([xshift=-2.3cm]current page.east) {\njuwatermarkshield[5.2cm]};
+      \end{tikzpicture}%
+      \vspace*{0.9cm}
+      \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.56\textwidth}
+          {\color{njugold}\rule{1.8cm}{2pt}}\\[0.35cm]
+          {\small\sffamily\bfseries\color{njugold} PART \ifnum\thesection<10 0\fi\thesection}\\[0.25cm]
+          {\fontsize{24}{31}\selectfont\heiti\bfseries\color{white}\insertsectionhead\par}
+        \end{column}
+        \begin{column}{0.40\textwidth}
+          \vspace{0.4cm}
+          \setbeamercolor{section in toc}{fg=white}
+          \setbeamercolor{section in toc shaded}{fg=white!42}
+          {\small\tableofcontents[currentsection,hideothersubsections,sectionstyle=show/shaded]}
+        \end{column}
+      \end{columns}
+    \end{frame}
+  }
+\fi
+
+% ---------- 4. 内容页页眉（Frametitle） ----------
+\setbeamertemplate{frametitle}{%
+  \vspace*{0.22cm}%
+  \begin{minipage}[c]{0.72\textwidth}
+    {\Large\bfseries\heiti\color{njupurple}\insertframetitle}
+    \ifx\insertframesubtitle\@empty\else
+      \\[1pt]{\footnotesize\color{njugray}\insertframesubtitle}
+    \fi
+  \end{minipage}\hfill
+  \begin{minipage}[c]{0.26\textwidth}
+    \raggedleft
+    \raisebox{-0.35\height}{\njurenderemblem{!}{0.68cm}}\hspace{0.35em}%
+    \raisebox{-0.28\height}{\njurendername{2.05cm}{!}}
+  \end{minipage}\\[3pt]
+  {\color{njupurple}\rule{0.76\textwidth}{1.1pt}}{\color{njugold}\rule{0.24\textwidth}{1.1pt}}
+}
+
+% ---------- 5. 内容页页脚与顶部进度条（Footline） ----------
+\setbeamertemplate{footline}{%
+  \ifnjubeamer@noprogress\else
+    \ifnum\inserttotalframenumber>0
+      \begin{tikzpicture}
+        \fill[njupurpleborder!45] (0,0) rectangle (\paperwidth,1.5pt);
+        \fill[njupurple] (0,0) rectangle ({\paperwidth * \insertframenumber / \inserttotalframenumber},1.5pt);
+      \end{tikzpicture}\\[-1pt]
+    \fi
+  \fi
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.4ex,dp=1ex,leftskip=0.85cm,rightskip=0.85cm]{footline}
+    \color{njulightgray}%
+    \rlap{\hspace{-0.85cm}\rule[-1ex]{\paperwidth}{3.4ex}}%
+    {\scriptsize\color{njugray}%
+      \textbf{\textcolor{njupurple}{南京大学}} \textperiodcentered\ \insertshorttitle
+      \hfill
+      \insertshortauthor
+      \hfill
+      \textcolor{njupurple}{\textbf{\insertframenumber}}\;/\;\inserttotalframenumber
+    }%
+  \end{beamercolorbox}%
+}
+
+% ---------- 6. 一键致谢封底页（\makethanksframe） ----------
+\NewDocumentCommand{\makethanksframe}{ O{感谢聆听 \textperiodcentered\ 敬请指正} O{诚朴雄伟 \quad\textperiodcentered\quad 励学敦行} }{%
+  \begin{frame}[plain,noframenumbering]
+    \begin{tikzpicture}[remember picture,overlay]
+      \fill[njupurple] (current page.north west) rectangle (current page.south east);
+      \fill[njugold] ([yshift=1.1cm]current page.south west) rectangle ([yshift=1.16cm]current page.south east);
+      \fill[njupurpledark] (current page.south west) rectangle ([yshift=1.1cm]current page.south east);
+      \node[opacity=0.10] at (current page.center) {\njuwatermarkshield[6.2cm]};
+    \end{tikzpicture}%
+    \begin{center}
+      \vspace*{1.6cm}
+      {\fontsize{30}{36}\selectfont\heiti\bfseries\color{white}#1\par}
+      \vspace{0.5cm}
+      {\color{njugold}\rule{4.5cm}{1.6pt}}
+      \vspace{0.5cm}
+      {\large\color{white!90}#2\par}
+      \vfill
+      {\small\color{white!80}Q\&A \quad|\quad 欢迎各位老师与同学批评指正}
+      \vspace{0.35cm}
+    \end{center}
+  \end{frame}
+}
+
+\endinput
